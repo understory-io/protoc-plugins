@@ -1,35 +1,29 @@
 # protoc-plugins
 
-fungus codegen runs `buf generate` with local protoc plugins only, so a Buf Schema Registry outage or rate limit can't fail a build or a drift check. Most plugins publish their own release binaries. This repo builds the ones that don't, reproducibly, and publishes them as release assets with a `SHA256SUMS`, which fungus-registry pins by sha256.
+Prebuilt binaries of protoc plugins that ship no release binary of their own. Each one is pinned by sha256, so code generation can install them without building from source and without a registry at generate time.
 
-| Plugin | Version | Built with |
-|---|---|---|
-| protoc-gen-prost | 0.5.0 | `cargo install --locked`, static musl on Linux |
-| protoc-gen-tonic | 0.5.0 | same |
-| protoc-gen-prost-serde | 0.4.0 | same |
-| protoc-gen-connect-go (connect v1) | 1.20.0 | `go install -trimpath`, no cgo |
-| protoc-gen-es | 2.6.0 | `bun build --compile` from [`es/bun.lock`](es/bun.lock) |
+| Plugin | Version |
+|---|---|
+| protoc-gen-prost | 0.5.0 |
+| protoc-gen-tonic | 0.5.0 |
+| protoc-gen-prost-serde | 0.4.0 |
+| protoc-gen-connect-go (connect v1) | 1.20.0 |
+| protoc-gen-es | 2.6.0 |
 
-Each plugin is built for linux-amd64, linux-arm64, darwin-arm64 and darwin-amd64. [`versions.env`](versions.env) pins every source version and toolchain.
+Each release carries the binaries for linux-amd64, linux-arm64 and darwin-arm64, plus a `SHA256SUMS`. The Linux binaries are static.
 
-## Build one platform
+## Use a binary
 
-Prerequisite: [mise](https://mise.jdx.dev). From the checkout root:
+Download it from a release and check it against that release's `SHA256SUMS`:
 
 ```sh
-./build.sh linux-amd64
-cat dist/linux-amd64/SHA256SUMS
+tag=set-<id>
+gh release download "$tag" -R understory-io/protoc-plugins -p 'protoc-gen-prost-*-linux-amd64' -p SHA256SUMS
+sha256sum --ignore-missing -c SHA256SUMS
 ```
 
-A Linux build gives the same sums on any host. A macOS build matches CI's on the same `macos-15` runner image.
+Expected result: `protoc-gen-prost-v0.5.0-linux-amd64: OK`.
 
-## Release
+Releases are immutable. A new plugin version gets a new release, and published assets never change.
 
-A push to `main` builds every platform twice and fails if the two builds' sums differ. It then publishes a release tagged `set-<hash of the build inputs>`.
-
-- **Releases are immutable.** If a release for the same inputs already exists, CI only checks its `SHA256SUMS` and replaces nothing.
-- **Bumping a plugin or toolchain:** change `versions.env` (renovate does this), merge, then copy the new release's sums into fungus-registry's `codegen/_lib/plugins.rhai`.
-
-This repo builds only. It takes no outside contributions, and its workflows run only on pushes by org members.
-
-Design: fungus-registry `docs/decisions/codegen-runs-without-the-bsr.md`.
+This repository only publishes releases. The binaries are built and released by a private Understory pipeline. It accepts no outside contributions, and it runs no workflows.
